@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Flippy Fleet Status</title>
+<style>
+  :root{
+    --wc-blue:#005CAB;
+    --wc-blue-dark:#004a8f;
+    --wc-yellow:#FBA301;
+    --purple:#A7A1AF;
+    --ok-bg:#ecfdf5; --ok-fg:#065f46; --ok-bd:#a7f3d0;
+    --off-bg:#f1f5f9; --off-fg:#475569; --off-bd:#e2e8f0;
+    --down-bg:#fef2f2; --down-fg:#991b1b; --down-bd:#fecaca;
+    --warn-bg:#fefce8; --warn-fg:#854d0e; --warn-bd:#fde68a;
+    --svc-bg:#faf5ff; --svc-fg:#6b21a8; --svc-bd:#e9d5ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--wc-blue);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:#1e293b;
+    min-height:100vh;
+  }
+  button{font-family:inherit;cursor:pointer;}
+  a{color:inherit;text-decoration:none;}
+  input,select,textarea{font-family:inherit;}
+  .hide-scrollbar::-webkit-scrollbar{display:none;}
+  .hide-scrollbar{scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+
+  @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .animate-slide-up{animation:slideUp .4s cubic-bezier(.16,1,.3,1);}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+  .animate-shake{animation:shake .15s ease-in-out 0s 2;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.7;}}
+  .animate-pulse{animation:pulse 2s ease-in-out infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .spin{animation:spin 1s linear infinite;}
+  @keyframes confettiFall{0%{transform:translateY(-100px) rotate(0deg);opacity:1;}100%{transform:translateY(800px) rotate(720deg);opacity:0;}}
+  .confetti{position:absolute;width:6px;height:45px;background-color:#fba301;border-radius:1px;
+    background-image:repeating-linear-gradient(to bottom,transparent,transparent 2px,#cc8400 2px,#cc8400 4px);
+    box-shadow:0 1px 2px rgba(0,0,0,.3);animation:confettiFall 4s linear infinite;}
+
+  .wrap{max-width:28rem;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding-bottom:2.5rem;}
+
+  /* Login */
+  .login-screen{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;text-align:center;}
+  .login-badge{background:#fff;border-radius:9999px;box-shadow:0 10px 25px rgba(0,0,0,.2);margin-bottom:1.5rem;height:6rem;width:6rem;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.75rem;color:var(--wc-blue);}
+  .login-title{font-size:1.5rem;font-weight:900;color:#fff;margin:0 0 .5rem;}
+  .login-sub{color:rgba(255,255,255,.7);font-size:.875rem;margin:0 0 2rem;}
+  .login-form{width:100%;max-width:20rem;display:flex;flex-direction:column;gap:1rem;}
+  .login-input-wrap{background:rgba(255,255,255,.1);border-radius:.75rem;padding:.25rem;border:1px solid rgba(255,255,255,.2);}
+  .login-input-wrap input{width:100%;text-align:center;color:#fff;background:transparent;border:none;padding:.75rem;font-weight:700;outline:none;}
+  .login-input-wrap input::placeholder{color:rgba(255,255,255,.5);}
+  .login-pin-wrap{background:#fff;border-radius:.75rem;box-shadow:0 10px 25px rgba(0,0,0,.15);overflow:hidden;}
+  .login-pin-wrap input{width:100%;text-align:center;font-size:1.5rem;font-weight:700;letter-spacing:.3em;padding:.75rem;border:none;outline:none;color:var(--wc-blue);}
+  .btn-primary{width:100%;background:var(--wc-yellow);color:#fff;font-weight:900;padding:.9rem;border-radius:.75rem;box-shadow:0 10px 20px rgba(0,0,0,.15);border:none;font-size:.95rem;transition:transform .1s;}
+  .btn-primary:active{transform:scale(.96);}
+  .login-error{color:#fff;background:rgba(0,0,0,.25);border-radius:.5rem;padding:.5rem;font-size:.8rem;margin-top:-.5rem;}
+
+  /* Error / retry screen */
+  .status-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;text-align:center;color:#fff;}
+  .status-screen h2{font-size:1.25rem;font-weight:700;margin:.5rem 0 0;}
+  .status-screen p{opacity:.85;margin-top:.5rem;font-size:.875rem;}
+  .status-icon{font-size:2.5rem;}
+  .retry-btn{margin-top:1rem;background:#fff;color:var(--wc-blue);padding:.6rem 1.5rem;border-radius:9999px;font-weight:700;border:none;}
+
+  .cache-banner{margin:.5rem 1rem 0;background:#fef9c3;border:1px solid #fde68a;color:#854d0e;font-size:.7rem;font-weight:700;text-align:center;padding:.5rem;border-radius:.5rem;}
+
+  /* Header */
+  .app-header{position:sticky;top:0;z-index:20;background:var(--wc-blue);padding:1rem 0 .5rem;box-shadow:0 1px 2px rgba(0,0,0,.1);}
+  .header-row{padding:0 1rem;display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;gap:.5rem;}
+  .header-left{display:flex;align-items:center;gap:.75rem;min-width:0;}
+  .logo-badge{background:#fff;padding:.25rem;border-radius:9999px;box-shadow:0 1px 2px rgba(0,0,0,.1);height:2.75rem;width:2.75rem;display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--wc-blue);font-size:.8rem;flex-shrink:0;}
+  .welcome-line{font-size:.6rem;color:#ffd700;font-weight:900;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.1rem;}
+  .app-title{font-weight:900;color:#fff;font-size:1.1rem;line-height:1;letter-spacing:-0.01em;margin:0;}
+  .updated-line{font-size:.6rem;color:rgba(255,255,255,.7);font-family:monospace;margin-top:.15rem;}
+  .header-actions{display:flex;gap:.25rem;flex-shrink:0;}
+  .icon-btn{padding:.5rem;border-radius:9999px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:1.1rem;line-height:1;}
+  .icon-btn.active{background:rgba(255,255,255,.2);color:#fff;}
+  .region-scroll{display:flex;overflow-x:auto;padding:0 1rem .5rem;gap:.5rem;}
+  .region-chip{white-space:nowrap;padding:.4rem 1rem;border-radius:9999px;font-size:.75rem;font-weight:700;border:none;background:var(--wc-blue-dark);color:rgba(255,255,255,.6);}
+  .region-chip.active{background:#fff;color:var(--wc-blue);}
+
+  /* Support banner */
+  .support-banner{margin:1rem 1rem .5rem;background:var(--wc-yellow);border-radius:.75rem;padding:.75rem;display:flex;align-items:center;gap:.75rem;box-shadow:0 1px 2px rgba(0,0,0,.1);color:#fff;}
+  .support-icon{background:#fff;padding:.4rem;border-radius:9999px;height:2.5rem;width:2.5rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:1.2rem;}
+  .support-banner h3{font-size:.75rem;font-weight:700;margin:0 0 .1rem;line-height:1.1;}
+  .support-banner .sub{font-size:.65rem;opacity:.9;margin:0;}
+  .support-banner a{font-weight:700;font-size:.75rem;display:inline-flex;align-items:center;gap:.25rem;}
+
+  .content{padding:0 1rem;flex:1;margin-top:1rem;display:flex;flex-direction:column;gap:2rem;}
+
+  .lb-btn-row{display:flex;justify-content:center;margin-bottom:.75rem;}
+  .lb-btn{display:flex;align-items:center;gap:.5rem;background:linear-gradient(to right,#facc15,var(--wc-yellow));color:#fff;padding:.5rem 1rem;border-radius:9999px;box-shadow:0 8px 20px rgba(234,179,8,.3);font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:.03em;border:none;}
+
+  .summary-card{background:#fff;padding:1.25rem;border-radius:.75rem;box-shadow:0 4px 10px rgba(0,0,0,.08);border-bottom:4px solid #10b981;margin-bottom:1rem;display:flex;flex-direction:column;align-items:center;text-align:center;}
+  .summary-card .label{font-size:.85rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.03em;margin-bottom:.5rem;}
+  .pill-dark{background:#0f172a;color:#fff;padding:.25rem .75rem;border-radius:9999px;font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem;}
+  .summary-card .big{font-size:3.25rem;font-weight:900;color:#1e293b;letter-spacing:-0.03em;margin-bottom:1rem;line-height:1;}
+  .pill-row{display:flex;flex-direction:column;align-items:center;gap:.5rem;}
+  .pill-green{font-size:.65rem;font-weight:700;color:#047857;background:rgba(236,253,245,.8);padding:.25rem .75rem;border-radius:9999px;border:1px solid #a7f3d0;}
+  .pill-blue{font-size:.65rem;font-weight:700;color:#1d4ed8;background:rgba(239,246,255,.8);padding:.25rem .75rem;border-radius:9999px;border:1px solid #bfdbfe;display:flex;align-items:center;gap:.35rem;}
+
+  .feedback-btn-row{display:flex;justify-content:center;width:100%;margin-bottom:1.5rem;}
+  .feedback-btn{width:90%;display:flex;align-items:center;justify-content:center;gap:.5rem;color:#fff;padding:.85rem 1rem;font-weight:900;text-transform:uppercase;letter-spacing:.03em;font-size:.85rem;
+    background:#FFB020;border:4px solid #C26900;border-radius:1rem;box-shadow:4px 6px 0 #C26900;
+    text-shadow:-1px -1px 0 #C26900,1px -1px 0 #C26900,-1px 1px 0 #C26900,1px 1px 0 #C26900,2px 2px 0 #914E00;}
+  .feedback-btn:active{transform:translate(2px,4px) scale(.98);box-shadow:2px 2px 0 #C26900;}
+
+  .section-title{font-size:.8rem;font-weight:900;color:#fff;text-transform:uppercase;letter-spacing:.08em;margin:0 0 .5rem;}
+  .range-banner{background:#0f172a;color:#fff;padding:.5rem;border-radius:.375rem;box-shadow:0 1px 2px rgba(0,0,0,.1);text-align:center;font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;border:1px solid rgba(255,255,255,.1);}
+  .p2-header{background:#fff;padding:1rem;border-radius:.75rem;box-shadow:0 4px 10px rgba(0,0,0,.08);border-bottom:4px solid #a855f7;margin-bottom:1rem;}
+  .p2-header .label{font-size:.85rem;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:.25rem;}
+  .p2-badge{font-size:.65rem;color:#7c3aed;font-weight:700;background:#faf5ff;display:inline-block;padding:.15rem .5rem;border-radius:9999px;}
+
+  /* Fleet card */
+  .fleet-card{background:#fff;padding:1rem;margin-bottom:.75rem;border-radius:.75rem;box-shadow:0 1px 2px rgba(0,0,0,.06);border:1px solid #e2e8f0;position:relative;}
+  .fleet-card:active{transform:scale(.98);}
+  .fc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.5rem;gap:.5rem;}
+  .fc-name{font-weight:700;color:#0f172a;font-size:1rem;margin:0;}
+  .status-badge{display:inline-flex;align-items:center;padding:.15rem .5rem;border-radius:.25rem;font-size:.6rem;font-weight:700;text-transform:uppercase;margin-top:.25rem;border:1px solid;white-space:nowrap;}
+  .fc-health{font-size:1.5rem;font-weight:900;color:#334155;text-align:right;}
+  .fc-health-label{font-size:.6rem;color:#94a3b8;font-weight:700;text-transform:uppercase;text-align:right;}
+  .fc-stats{display:flex;align-items:center;justify-content:space-between;margin:.75rem 0 .5rem;padding-top:.5rem;border-top:1px solid #f8fafc;}
+  .fc-stat{text-align:center;width:50%;}
+  .fc-stat.divider{border-left:1px solid #f1f5f9;}
+  .fc-stat .l{font-size:.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;margin-bottom:.1rem;}
+  .fc-stat .v{font-size:.85rem;font-weight:700;color:#334155;}
+  .fc-stat .v.green{color:#059669;}
+  .healthbar-track{width:100%;background:#f1f5f9;height:.35rem;border-radius:9999px;overflow:hidden;margin-top:.25rem;}
+  .healthbar-fill{height:100%;border-radius:9999px;transition:width .5s;}
+
+  footer.app-footer{margin-top:3rem;padding:2.5rem 1rem;text-align:center;color:rgba(255,255,255,.6);font-size:.6rem;border-top:1px solid rgba(255,255,255,.1);}
+  footer.app-footer .brand{font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.8);margin-bottom:.4rem;}
+  footer.app-footer p{margin:.15rem 0;}
+  footer.app-footer .links{padding-top:.75rem;display:flex;flex-direction:column;gap:.25rem;}
+  footer.app-footer .links a{font-weight:500;}
+
+  /* Modals */
+  .modal-root{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;}
+  .modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);}
+  .modal-panel{position:relative;z-index:50;background:#f8fafc;width:100%;height:92vh;border-radius:1rem 1rem 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden;}
+  @media(min-width:640px){
+    .modal-root{align-items:center;}
+    .modal-panel{max-width:28rem;height:85vh;border-radius:1rem;}
+  }
+  .modal-header{background:#fff;border-bottom:1px solid #e2e8f0;padding:1rem;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;gap:.5rem;}
+  .modal-title{font-weight:900;font-size:1.05rem;color:var(--wc-blue);display:flex;align-items:center;gap:.5rem;margin:0;}
+  .close-btn{height:2rem;width:2rem;border-radius:9999px;background:#f1f5f9;color:#475569;border:none;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
+  .modal-body{flex:1;overflow-y:auto;padding:1.25rem;background:#fff;}
+
+  /* Site detail */
+  .sd-head{display:flex;align-items:center;gap:.75rem;}
+  .sd-head h2{font-size:1.1rem;font-weight:700;margin:0;line-height:1.1;}
+  .sd-head .sub{font-size:.75rem;color:#64748b;}
+  .status-hero{position:relative;display:flex;justify-content:space-between;align-items:center;padding:1rem 1.5rem;background:#f8fafc;border-radius:.75rem;border:1px solid #f1f5f9;margin-bottom:1.5rem;}
+  .status-hero .l{font-size:.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase;margin-bottom:.25rem;}
+  .status-hero .uptime{font-size:2.75rem;font-weight:900;text-align:right;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.75rem;}
+  .stat-box{background:#fff;padding:.75rem;border-radius:.5rem;border:1px solid #f1f5f9;box-shadow:0 1px 2px rgba(0,0,0,.04);text-align:center;}
+  .stat-box .l{font-size:.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;margin-bottom:.25rem;}
+  .stat-box .v{font-size:1.4rem;font-weight:900;color:#334155;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;text-align:center;margin-bottom:1.5rem;}
+  .icon-stat{padding:.75rem;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04);border-radius:.5rem;border:1px solid #f1f5f9;display:flex;flex-direction:column;align-items:center;}
+  .icon-stat .ico{font-size:1.1rem;margin-bottom:.25rem;opacity:.4;}
+  .icon-stat .v{font-family:monospace;font-weight:700;font-size:1.1rem;color:#1e293b;}
+  .icon-stat .l{font-size:.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;margin-top:.25rem;line-height:1.2;}
+  .sd-section{margin-bottom:1.5rem;}
+  .sd-section h3{font-weight:700;color:#1e293b;margin:0 0 .5rem;display:flex;align-items:center;gap:.4rem;font-size:.9rem;}
+  .incident-box{padding:1rem;border-radius:.5rem;border:1px solid;font-size:.85rem;}
+  .incident-box.none{background:#ecfdf5;border-color:#a7f3d0;color:#047857;}
+  .incident-box.some{background:#f3f4f6;border-color:var(--purple);color:#0f172a;}
+  .incident-box ul{margin:0;padding-left:1.1rem;}
+  .event-row{display:flex;background:#fff;border-radius:.5rem;border:1px solid rgba(167,161,175,.3);box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden;margin-bottom:.5rem;}
+  .event-date{background:#6b21a8;color:#fff;width:3.5rem;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5rem;flex-shrink:0;}
+  .event-date .m{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .event-date .d{font-size:1.1rem;font-weight:700;line-height:1;}
+  .event-desc{padding:.75rem;display:flex;align-items:center;font-size:.85rem;color:#334155;}
+  .empty-note{padding:.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.5rem;font-size:.75rem;color:#94a3b8;font-style:italic;text-align:center;}
+  .history-filter{font-size:.6rem;font-weight:700;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:.25rem;padding:.25rem .5rem;color:#334155;}
+  .history-item{position:relative;padding-left:1.5rem;margin-bottom:1rem;}
+  .history-line{border-left:2px solid #e2e8f0;margin-left:.5rem;padding:.25rem 0;}
+  .history-dot{position:absolute;left:-5px;top:.35rem;height:.65rem;width:.65rem;border-radius:9999px;background:#fff;border:2px solid #cbd5e1;}
+  .history-text{font-size:.75rem;color:#475569;line-height:1.5;background:#f8fafc;padding:.6rem;border-radius:.25rem;border:1px solid #f1f5f9;}
+  .maps-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;background:#2563eb;color:#fff;padding:.75rem;border-radius:.75rem;font-weight:700;font-size:.85rem;box-shadow:0 8px 15px rgba(30,64,175,.2);border:none;}
+
+  /* Leaderboard */
+  .lb-panel{background:#0c1445;color:#fff;}
+  .lb-head{padding:1.5rem;text-align:center;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);position:relative;z-index:2;}
+  .lb-head h2{font-size:1.1rem;font-weight:900;color:var(--wc-yellow);text-transform:uppercase;letter-spacing:-0.02em;margin:0 0 .25rem;}
+  .lb-head p{font-size:.7rem;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0;}
+  .lb-close{position:absolute;top:1rem;right:1rem;height:2rem;width:2rem;border-radius:9999px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.7);border:none;}
+  .lb-body{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.75rem;position:relative;z-index:2;}
+  .lb-row{display:flex;align-items:center;padding:1rem;border-radius:.75rem;border:1px solid;background:rgba(12,20,69,.5);}
+  .lb-rank{flex-shrink:0;margin-right:1rem;width:2rem;text-align:center;font-size:1.1rem;font-weight:700;color:#64748b;}
+  .lb-rank.g1{font-size:1.8rem;} .lb-rank.g2, .lb-rank.g3{font-size:1.5rem;}
+  .lb-info{flex:1;min-width:0;}
+  .lb-info h3{font-size:1.05rem;font-weight:700;line-height:1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .lb-info .addr{font-size:.6rem;text-transform:uppercase;margin-top:.25rem;}
+  .lb-score{text-align:right;}
+  .lb-score .n{font-size:1.4rem;font-weight:900;}
+  .lb-score .l{font-size:.55rem;text-transform:uppercase;font-weight:700;}
+
+  /* Calendar */
+  .cal-head{background:#fff;border-bottom:1px solid #e2e8f0;padding:1rem;display:flex;flex-direction:column;gap:.75rem;flex-shrink:0;}
+  .cal-head-top{display:flex;justify-content:space-between;align-items:center;}
+  .cal-toggle{display:flex;background:#f1f5f9;padding:.2rem;border-radius:.5rem;}
+  .cal-toggle button{padding:.25rem .75rem;font-size:.7rem;font-weight:700;border-radius:.375rem;border:none;background:transparent;color:#64748b;}
+  .cal-toggle button.active{background:#fff;color:var(--wc-blue);box-shadow:0 1px 2px rgba(0,0,0,.08);}
+  .cal-nav{display:flex;align-items:center;gap:.5rem;}
+  .cal-nav button{padding:.25rem;border-radius:.25rem;border:none;background:transparent;color:#64748b;font-size:1rem;}
+  .cal-nav span{font-size:.7rem;font-weight:700;width:7rem;text-align:center;}
+  .cal-grid-wrap{background:#fff;padding:1rem;border-bottom:1px solid #e2e8f0;}
+  .cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:.15rem;margin-bottom:.5rem;}
+  .cal-dow span{font-size:.6rem;font-weight:700;text-align:center;color:#94a3b8;text-transform:uppercase;}
+  .cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:.15rem;}
+  .cal-day{height:2.5rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:.25rem;border-radius:.375rem;border:1px solid transparent;}
+  .cal-day.today{border-color:var(--wc-yellow);background:rgba(251,163,1,.1);}
+  .cal-day .n{font-size:.7rem;font-weight:700;color:#334155;}
+  .cal-day.today .n{color:var(--wc-yellow);}
+  .cal-dots{display:flex;gap:.15rem;margin-top:.25rem;}
+  .cal-dot{width:.35rem;height:.35rem;border-radius:9999px;background:var(--wc-blue);}
+  .cal-dot.more{background:#cbd5e1;}
+  .cal-list{padding:1rem;flex:1;display:flex;flex-direction:column;gap:.75rem;overflow-y:auto;padding-bottom:2.5rem;}
+  .cal-list h3{font-size:.7rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin:0 0 .5rem;}
+  .cal-evt{background:#fff;padding:.75rem;border-radius:.75rem;border:1px solid #e2e8f0;box-shadow:0 1px 2px rgba(0,0,0,.05);display:flex;flex-direction:column;gap:.5rem;}
+  .cal-evt-top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #f8fafc;padding-bottom:.5rem;}
+  .cal-evt-date{display:flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:900;color:#334155;}
+  .cal-evt-site{font-size:.55rem;font-weight:900;color:#fff;background:var(--wc-blue);padding:.1rem .5rem;border-radius:.25rem;text-transform:uppercase;}
+  .cal-evt-desc{font-size:.85rem;color:#475569;font-weight:500;line-height:1.4;}
+
+  /* Feedback form */
+  .fb-sent{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;}
+  .fb-sent .circle{height:4rem;width:4rem;background:#d1fae5;border-radius:9999px;display:flex;align-items:center;justify-content:center;margin-bottom:1rem;font-size:2.2rem;}
+  .fb-sent h3{font-size:1.2rem;font-weight:900;color:#1e293b;margin:0;}
+  .fb-sent p{font-size:.85rem;color:#64748b;margin-top:.5rem;text-align:center;padding:0 1.5rem;}
+  .fb-form{display:flex;flex-direction:column;gap:1.25rem;}
+  .fb-label{display:block;font-size:.65rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem;text-align:center;}
+  .fb-label.left{text-align:left;margin-left:.25rem;}
+  .fb-sentiment{display:flex;gap:1rem;justify-content:center;}
+  .fb-thumb{height:3.5rem;width:3.5rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9;background:#fff;color:#cbd5e1;font-size:1.6rem;}
+  .fb-thumb.good.sel{background:#22c55e;color:#fff;border-color:#22c55e;transform:scale(1.1);}
+  .fb-thumb.bad.sel{background:#ef4444;color:#fff;border-color:#ef4444;transform:scale(1.1);}
+  .fb-select,.fb-textarea{width:100%;background:#fff;border:1px solid #cbd5e1;border-radius:.75rem;padding:.75rem;color:#1e293b;font-weight:700;outline:none;}
+  .fb-textarea{font-weight:400;font-size:.85rem;resize:none;}
+  .fb-submit{width:100%;background:var(--wc-blue);color:#fff;font-weight:900;padding:1rem;border-radius:.75rem;box-shadow:0 8px 15px rgba(0,0,0,.15);border:none;font-size:.85rem;text-transform:uppercase;letter-spacing:.03em;}
+
+  .empty-region{text-align:center;color:rgba(255,255,255,.5);padding:2.5rem 0;}
+  .loading-msg{text-align:center;color:rgba(255,255,255,.8);margin-top:2.5rem;font-weight:700;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============ CONFIG ============ */
+var APP_PIN = "1921";
+var GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQeMrZAlTI97lnuFD2Wa6Pbyvrzsg6odRNrL6XxvavRtdRMBvQBSTpqEW_pqhS-3UZp_BIrVFDlvwy8/pub?output=csv";
+var GOOGLE_FORM_ACTION_URL = "";
+var GOOGLE_FORM_NAME_ID = "entry.1419417543";
+var GOOGLE_FORM_DETAIL_ID = "entry.364582904";
+var GOOGLE_FEEDBACK_WEB_APP_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
+var FETCH_RETRIES = 3;
+var FETCH_RETRY_DELAY_MS = 1500;
+var REFRESH_INTERVAL_MS = 60000;
+var CACHE_KEY = "flippy_data_cache_v1";
+
+var TYPO_DICTIONARY = {
+  fruer:"fryer", frryer:"fryer", baskit:"basket", colision:"collision",
+  sencor:"sensor", misgrab:"misgrab", vison:"vision"
+};
+
+var REGIONS = [
+  {label:"All Regions", id:"ALL"}, {label:"Chicago", id:"WCCHIC"}, {label:"Columbus", id:"WCCOLS"},
+  {label:"Detroit", id:"WCDETR"}, {label:"St. Louis", id:"WCSTLS"}, {label:"Orlando", id:"WCCG"}
+];
+
+/* ============ SAFE STORAGE ============ */
+var memStore = {};
+var safeStorage = {
+  get: function(key){ try { return localStorage.getItem(key); } catch(e){ return memStore[key] || null; } },
+  set: function(key, value){ try { localStorage.setItem(key, value); } catch(e){ memStore[key] = value; } }
+};
+
+/* ============ UTILITIES ============ */
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+
+function autoCorrect(text){
+  if (!text) return "";
+  var corrected = text;
+  Object.keys(TYPO_DICTIONARY).forEach(function(typo){
+    var re = new RegExp("\\b" + typo + "\\b", "gi");
+    corrected = corrected.replace(re, TYPO_DICTIONARY[typo]);
+  });
+  return corrected;
+}
+
+function logTelemetry(action, detail){
+  if (!GOOGLE_FORM_ACTION_URL) return;
+  var operatorName = "Unknown User";
+  try { operatorName = localStorage.getItem("flippy_operator_name") || "Unknown User"; } catch(e){}
+  var fullDetail = detail ? (action + ": " + detail) : action;
+  var fd = new FormData();
+  fd.append(GOOGLE_FORM_NAME_ID, operatorName);
+  if (GOOGLE_FORM_DETAIL_ID) fd.append(GOOGLE_FORM_DETAIL_ID, fullDetail);
+  fetch(GOOGLE_FORM_ACTION_URL, {method:"POST", mode:"no-cors", body:fd}).catch(function(){});
+}
+
+function submitFeedback(site, category, sentiment, notes){
+  if (!GOOGLE_FEEDBACK_WEB_APP_URL || GOOGLE_FEEDBACK_WEB_APP_URL === "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    console.log("Feedback URL not configured; feedback not sent (form still confirms to the user).");
+    return Promise.resolve();
+  }
+  var operatorName = "Unknown User";
+  try { operatorName = localStorage.getItem("flippy_operator_name") || "Unknown User"; } catch(e){}
+  var body = new URLSearchParams();
+  body.append("userName", operatorName);
+  body.append("siteId", site);
+  body.append("category", category);
+  body.append("sentiment", sentiment);
+  body.append("notes", notes);
+  return fetch(GOOGLE_FEEDBACK_WEB_APP_URL, {
+    method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: body.toString()
+  }).catch(function(){});
+}
+
+/* ============ CSV PARSER ============ */
+function parseCSV(text){
+  var rows = [], currentRow = [], currentCell = "", inQuotes = false;
+  for (var i = 0; i < text.length; i++){
+    var ch = text[i], next = text[i+1];
+    if (ch === '"'){
+      if (inQuotes && next === '"'){ currentCell += '"'; i++; }
+      else { inQuotes = !inQuotes; }
+    } else if (ch === "," && !inQuotes){
+      currentRow.push(currentCell.trim()); currentCell = "";
+    } else if ((ch === "\r" || ch === "\n") && !inQuotes){
+      if (ch === "\r" && next === "\n") i++;
+      currentRow.push(currentCell.trim());
+      if (currentRow.length > 0 && currentRow.some(function(c){return c !== "";})) rows.push(currentRow);
+      currentRow = []; currentCell = "";
+    } else { currentCell += ch; }
+  }
+  if (currentCell || currentRow.length > 0){ currentRow.push(currentCell.trim()); rows.push(currentRow); }
+  if (rows.length === 0) return [];
+
+  var headerRowIndex = -1, headers = [];
+  for (var r = 0; r < Math.min(rows.length, 15); r++){
+    var row = rows[r].map(function(h){ return h.toLowerCase().replace(/^"|"$/g, "").trim(); });
+    if (row.indexOf("site name") !== -1 || row.indexOf("product model") !== -1){ headerRowIndex = r; headers = row; break; }
+  }
+  if (headerRowIndex === -1) return [];
+
+  var out = [];
+  rows.slice(headerRowIndex + 1).forEach(function(values){
+    var row = {};
+    headers.forEach(function(h, idx){ row[h] = values[idx] || ""; });
+    var siteName = row["site name"];
+    if (!siteName || !siteName.toLowerCase().indexOf) return;
+    if (!siteName.toLowerCase().startsWith("wc")) return;
+
+    var splitPipe = function(val){
+      return (val && val !== "0") ? val.split("|").map(function(s){return autoCorrect(s.trim());}).filter(Boolean) : [];
+    };
+    var findKey = function(searchStr){
+      var k = Object.keys(row).filter(function(k){ return k.indexOf(searchStr) !== -1; });
+      return k[0] || "";
+    };
+
+    var status = row["status"] || "Offline";
+    if (status.toLowerCase().indexOf("online") !== -1) status = "Operating";
+
+    var mainUptimeRaw = row["uptime"] || row["health"] || "0";
+    var health = parseInt(String(mainUptimeRaw).replace(/%/g, ""), 10) || 0;
+
+    var model = row["product model"] || row["model"] || "";
+    model = model.replace(/Flippy\s+(\d)/gi, "Flippy-$1");
+
+    var uptime7dKeyCandidates = Object.keys(row).filter(function(k){ return k.indexOf("uptime (past 7") !== -1; });
+    var uptime7dKey = uptime7dKeyCandidates[0];
+    if (!uptime7dKey){
+      var alt = Object.keys(row).filter(function(k){ return k.indexOf("uptime") !== -1 && k !== "uptime"; });
+      uptime7dKey = alt[0] || "";
+    }
+    var uptimeRaw = row[uptime7dKey] || "0";
+    var uptimeVal = parseFloat(String(uptimeRaw).replace(/%/g, "")) || 0;
+    var uptimeStr = uptimeVal.toFixed(1) + "%";
+
+    out.push({
+      "Site Name": siteName, Model: model, Status: status, Health: health,
+      "Slot Rate": row["slot disability rate"] || "0%",
+      "Input Rate": row["input disability rate"] || "0%",
+      "Sensor Count": row["sensor disability count"] || "0",
+      MaxBaskets: row[findKey("max baskets")] || "0",
+      BasketsCooked: row[findKey("orders cooked")] || "0",
+      Uptime: uptimeStr,
+      Incidents: splitPipe(row[findKey("incident")]),
+      Events: splitPipe(row[findKey("upcoming")]),
+      History: splitPipe(row[findKey("history")]),
+      Address: row["address"] || "", Lat: row["lat"] || "", Lng: row["lng"] || ""
+    });
+  });
+  return out;
+}
+
+/* ============ DISPLAY HELPERS ============ */
+function statusClass(status){
+  var s = (status || "").toLowerCase();
+  if (s.indexOf("operating") !== -1 || s.indexOf("online") !== -1 || s.indexOf("operational") !== -1) return "ok";
+  if (s.indexOf("offline") !== -1) return "off";
+  if (s.indexOf("robot down") !== -1) return "down";
+  if (s.indexOf("voluntarily") !== -1) return "warn";
+  if (s.indexOf("service") !== -1) return "svc";
+  return "down";
+}
+function healthBarColor(status, score){
+  var s = (status || "").toLowerCase();
+  if (s.indexOf("robot down") !== -1) return "#dc2626";
+  if (s.indexOf("offline") !== -1) return "#cbd5e1";
+  if (score > 89) return "#10b981";
+  if (score > 60) return "#eab308";
+  return "#ef4444";
+}
+function formatDateEvent(eventString){
+  var m = eventString.match(/(\d{4}-\d{2}-\d{2})|(\d{1,2}\/\d{1,2}\/\d{2,4})/);
+  var dateObj = new Date(), desc = eventString;
+  if (m){
+    var dateStr = m[0];
+    if (dateStr.indexOf("-") !== -1){
+      var parts = dateStr.split("-").map(function(n){return parseInt(n,10);});
+      dateObj = new Date(parts[0], parts[1]-1, parts[2]);
+    } else { dateObj = new Date(dateStr); }
+    desc = eventString.replace(dateStr, "").trim().replace(/^[-:,]\s*/, "");
+  }
+  var valid = !isNaN(dateObj);
+  return {
+    dateObj: dateObj,
+    month: valid ? dateObj.toLocaleString("en-US",{month:"short"}).toUpperCase() : "TBD",
+    year: valid ? dateObj.getFullYear() : "",
+    day: valid ? dateObj.getDate() : "",
+    desc: desc
+  };
+}
+
+/* ============ STATE ============ */
+var state = {
+  data: [], loading: true, error: null, lastUpdated: null, usingCache: false,
+  user: null, selectedSite: null, showLeaderboard: false, showCalendar: false, showFeedback: false,
+  alertedSites: (function(){
+    try { var saved = safeStorage.get("flippy_alerted_sites"); var parsed = saved ? JSON.parse(saved) : []; return new Set(Array.isArray(parsed)?parsed:[]); }
+    catch(e){ return new Set(); }
+  })(),
+  region: safeStorage.get("flippy_region") || "ALL",
+  notificationsEnabled: safeStorage.get("flippy_notifications") === "true",
+  loginError: false,
+  cal: { date: new Date(), viewMode: "month" },
+  historyFilter: "ALL",
+  fbSentiment: null, fbSite: "", fbCategory: "", fbNotes: "", fbSubmitted: false
+};
+
+function persistPrefs(){
+  safeStorage.set("flippy_region", state.region);
+  safeStorage.set("flippy_notifications", String(state.notificationsEnabled));
+  safeStorage.set("flippy_alerted_sites", JSON.stringify(Array.from(state.alertedSites)));
+}
+
+/* ============ DATA FETCH (retry + cache, no third-party proxy) ============ */
+function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+
+function fetchWithRetry(attempt){
+  attempt = attempt || 1;
+  return fetch(GOOGLE_SHEET_CSV_URL, {cache:"no-store"})
+    .then(function(resp){
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.text();
+    })
+    .catch(function(err){
+      if (attempt < FETCH_RETRIES){
+        return sleep(FETCH_RETRY_DELAY_MS * attempt).then(function(){ return fetchWithRetry(attempt + 1); });
+      }
+      throw err;
+    });
+}
+
+function fetchData(){
+  state.loading = state.data.length === 0;
+  render();
+  return fetchWithRetry()
+    .then(function(text){
+      var parsed = parseCSV(text);
+      if (parsed.length === 0) throw new Error("Sheet loaded but contained no valid fleet rows.");
+      state.data = parsed;
+      state.error = null;
+      state.usingCache = false;
+      state.lastUpdated = new Date();
+      try { safeStorage.set(CACHE_KEY, JSON.stringify({data: parsed, ts: state.lastUpdated.toISOString()})); } catch(e){}
+      checkAlerts(parsed);
+    })
+    .catch(function(err){
+      var cached = null;
+      try { var raw = safeStorage.get(CACHE_KEY); cached = raw ? JSON.parse(raw) : null; } catch(e){}
+      if (cached && cached.data && cached.data.length){
+        state.data = cached.data;
+        state.usingCache = true;
+        state.lastUpdated = new Date(cached.ts);
+        state.error = null;
+      } else {
+        state.error = err && err.message ? err.message : "Unable to load fleet data.";
+      }
+    })
+    .finally(function(){
+      state.loading = false;
+      render();
+    });
+}
+
+function checkAlerts(latestData){
+  var hasPerms = false;
+  try { hasPerms = typeof Notification !== "undefined" && state.notificationsEnabled && Notification.permission === "granted"; } catch(e){}
+  if (!hasPerms) return;
+  var current = new Set(state.alertedSites);
+  var changed = false;
+  latestData.forEach(function(site){
+    var isDown = site.Status.toLowerCase().indexOf("robot down") !== -1;
+    var inRegion = state.region === "ALL" || site["Site Name"].toUpperCase().indexOf(state.region) === 0;
+    if (isDown && inRegion){
+      if (!current.has(site["Site Name"])){
+        try { new Notification("\uD83D\uDEA8 ALERT: " + site["Site Name"] + " is DOWN", {body: "Status: " + site.Status}); } catch(e){}
+        current.add(site["Site Name"]); changed = true;
+      }
+    } else if (current.has(site["Site Name"])){
+      current.delete(site["Site Name"]); changed = true;
+    }
+  });
+  if (changed){ state.alertedSites = current; persistPrefs(); }
+}
+
+/* ============ EVENT HANDLING (delegated) ============ */
+var root = document.getElementById("root");
+
+document.addEventListener("click", function(e){
+  var t = e.target.closest("[data-action]");
+  if (!t) return;
+  var action = t.getAttribute("data-action");
+  try { handleAction(action, t, e); } catch(err){ console.error("Action failed:", action, err); }
+});
+
+document.addEventListener("submit", function(e){
+  var t = e.target.closest("[data-form]");
+  if (!t) return;
+  e.preventDefault();
+  try { handleForm(t.getAttribute("data-form"), t); } catch(err){ console.error("Form failed:", err); }
+});
+
+document.addEventListener("change", function(e){
+  var t = e.target.closest("[data-change]");
+  if (!t) return;
+  try { handleChange(t.getAttribute("data-change"), t); } catch(err){ console.error("Change failed:", err); }
+});
+
+function handleAction(action, el){
+  if (action === "login-submit") return; // handled by form
+  if (action === "retry") { fetchData(); return; }
+  if (action === "close-modal") { closeAllModals(); render(); return; }
+  if (action === "open-leaderboard") { state.showLeaderboard = true; logTelemetry("Viewed Leaderboard"); render(); return; }
+  if (action === "open-calendar") { state.showCalendar = true; logTelemetry("Viewed Calendar"); render(); return; }
+  if (action === "open-feedback") { state.showFeedback = true; state.fbSentiment=null; state.fbSite=""; state.fbCategory=""; state.fbNotes=""; state.fbSubmitted=false; logTelemetry("Opened Feedback"); render(); return; }
+  if (action === "toggle-notifications") { toggleNotifications(); return; }
+  if (action === "select-region") { state.region = el.getAttribute("data-region"); logTelemetry("Filtered Region", state.region); persistPrefs(); checkAlerts(state.data); render(); return; }
+  if (action === "open-site") {
+    var idx = parseInt(el.getAttribute("data-idx"), 10);
+    state.selectedSite = state.data[idx] || null;
+    state.historyFilter = "ALL";
+    if (state.selectedSite) logTelemetry("Viewed Site", state.selectedSite["Site Name"]);
+    render(); return;
+  }
+  if (action === "cal-prev" || action === "cal-next") {
+    var d = new Date(state.cal.date);
+    var dir = action === "cal-next" ? 1 : -1;
+    if (state.cal.viewMode === "month") d.setMonth(d.getMonth() + dir);
+    else d.setDate(d.getDate() + 7 * dir);
+    state.cal.date = d; render(); return;
+  }
+  if (action === "cal-mode") { state.cal.viewMode = el.getAttribute("data-mode"); render(); return; }
+  if (action === "fb-sentiment") { state.fbSentiment = el.getAttribute("data-val"); render(); return; }
+}
+
+function handleChange(name, el){
+  if (name === "history-filter") { state.historyFilter = el.value; logTelemetry("Filtered History", el.value); render(); return; }
+  if (name === "fb-site") { state.fbSite = el.value; return; }
+  if (name === "fb-category") { state.fbCategory = el.value; return; }
+  if (name === "fb-notes") { state.fbNotes = el.value; return; }
+}
+
+function handleForm(name, form){
+  if (name === "login"){
+    var name_ = form.querySelector('[name="opname"]').value.trim();
+    var pin = form.querySelector('[name="pin"]').value;
+    if (pin === APP_PIN){
+      if (name_.length === 0){ alert("Please enter your name."); return; }
+      try { localStorage.setItem("flippy_operator_name", name_); } catch(e){}
+      state.user = {name: name_};
+      state.loginError = false;
+      logTelemetry("Session Started");
+      render();
+    } else {
+      state.loginError = true;
+      render();
+      setTimeout(function(){ state.loginError = false; render(); }, 500);
+    }
+    return;
+  }
+  if (name === "feedback"){
+    if (!state.fbSentiment){ alert("Please select a thumbs up or down."); return; }
+    if (!state.fbSite){ alert("Please select a site."); return; }
+    if (!state.fbCategory){ alert("Please select a category."); return; }
+    if (!state.fbNotes){ alert("Please add a note."); return; }
+    submitFeedback(state.fbSite, state.fbCategory, state.fbSentiment, state.fbNotes);
+    state.fbSubmitted = true;
+    render();
+    setTimeout(function(){ state.showFeedback = false; render(); }, 2500);
+    return;
+  }
+}
+
+function closeAllModals(){
+  state.selectedSite = null; state.showLeaderboard = false; state.showCalendar = false; state.showFeedback = false;
+}
+
+function toggleNotifications(){
+  try {
+    if (typeof Notification === "undefined"){ alert("Push notifications aren't supported in this browser/embed."); return; }
+    if (!state.notificationsEnabled){
+      Notification.requestPermission().then(function(perm){
+        if (perm === "granted"){ state.notificationsEnabled = true; persistPrefs(); alert("Notifications enabled for Robot Down events."); render(); }
+      }).catch(function(){ alert("Notifications are blocked by your browser or hosting environment."); });
+    } else { state.notificationsEnabled = false; persistPrefs(); render(); }
+  } catch(e){ alert("Notifications are blocked in this environment."); }
+}
+
+/* ============ RENDER: LOGIN ============ */
+function renderLogin(){
+  var savedName = "";
+  try { savedName = localStorage.getItem("flippy_operator_name") || ""; } catch(e){}
+  return (
+    '<div class="login-screen">' +
+      '<div class="login-badge">WC</div>' +
+      '<h1 class="login-title animate-slide-up">Flippy Fleet Status</h1>' +
+      '<p class="login-sub animate-slide-up">Enter credentials to view dashboard</p>' +
+      '<form class="login-form ' + (state.loginError ? "animate-shake" : "") + '" data-form="login">' +
+        '<div class="login-input-wrap"><input type="text" name="opname" placeholder="Operator Name / ID" value="' + esc(savedName) + '" required /></div>' +
+        '<div class="login-pin-wrap"><input type="tel" name="pin" placeholder="PIN" maxlength="4" /></div>' +
+        (state.loginError ? '<div class="login-error">Incorrect PIN, please try again.</div>' : '') +
+        '<button type="submit" class="btn-primary">ACCESS DASHBOARD</button>' +
+      '</form>' +
+    '</div>'
+  );
+}
+
+/* ============ RENDER: STATUS/ERROR ============ */
+function renderStatusScreen(){
+  return (
+    '<div class="status-screen"><div>' +
+      '<div class="status-icon">\u26A0\uFE0F</div>' +
+      '<h2>Connection Failed</h2>' +
+      '<p>' + esc(state.error) + '</p>' +
+      '<button class="retry-btn" data-action="retry">Retry</button>' +
+    '</div></div>'
+  );
+}
+
+/* ============ RENDER: FLEET CARD ============ */
+function renderFleetCard(site, idx){
+  var sc = statusClass(site.Status);
+  var hc = healthBarColor(site.Status, site.Health);
+  var isF3 = (site.Model || "").indexOf("3") !== -1;
+  return (
+    '<div class="fleet-card" data-action="open-site" data-idx="' + idx + '">' +
+      '<div class="fc-top">' +
+        '<div><h3 class="fc-name">' + esc(site["Site Name"]) + '</h3>' +
+          '<span class="status-badge sc-' + sc + '">' + esc(site.Status) + '</span></div>' +
+        (isF3
+          ? '<div><div class="fc-health">' + site.Health + '%</div><div class="fc-health-label">Uptime</div></div>'
+          : '<div class="fc-health" style="font-size:.75rem;color:' + (site.Health===100?'#059669':'#ca8a04') + ';">' + (site.Health===100?'Operational':'Partially Operational') + '</div>'
+        ) +
+      '</div>' +
+      (isF3 ?
+        '<div class="fc-stats">' +
+          '<div class="fc-stat"><div class="l">Max Baskets</div><div class="v green">' + esc(site.MaxBaskets) + '</div></div>' +
+          '<div class="fc-stat divider"><div class="l">Baskets Cooked</div><div class="v">' + esc(site.BasketsCooked) + '</div></div>' +
+        '</div>' : '') +
+      '<div class="healthbar-track"><div class="healthbar-fill" style="width:' + site.Health + '%;background:' + hc + ';"></div></div>' +
+    '</div>'
+  );
+}
+
+/* ============ RENDER: HEADER / MAIN ============ */
+function calcAvg(arr){ if (!arr.length) return 0; return Math.round(arr.reduce(function(a,c){return a+(c.Health||0);},0)/arr.length); }
+function sumBaskets(arr){
+  if (!arr.length) return "0";
+  var total = arr.reduce(function(acc, c){ return acc + (parseInt(String(c.BasketsCooked||"0").replace(/,/g,""),10) || 0); }, 0);
+  return total.toLocaleString();
+}
+
+function renderMain(){
+  var filtered = state.data.filter(function(d){ return state.region === "ALL" || d["Site Name"].toUpperCase().indexOf(state.region) === 0; });
+  var f3 = filtered.filter(function(d){ return (d.Model||"").toLowerCase().indexOf("3") !== -1; });
+  var f2 = filtered.filter(function(d){ return (d.Model||"").toLowerCase().indexOf("2") !== -1; });
+
+  var regionChips = REGIONS.map(function(r){
+    return '<button class="region-chip ' + (state.region===r.id?"active":"") + '" data-action="select-region" data-region="' + r.id + '">' + esc(r.label) + '</button>';
+  }).join("");
+
+  var html = '';
+  html += '<div class="app-header">';
+  html += '<div class="header-row">';
+  html += '<div class="header-left"><div class="logo-badge">WC</div><div>';
+  html += '<div class="welcome-line">Welcome, ' + esc(state.user.name) + '</div>';
+  html += '<h1 class="app-title">Flippy Fleet</h1>';
+  html += '<p class="updated-line">UPDATED: ' + (state.lastUpdated ? state.lastUpdated.toLocaleTimeString() : "--") + '</p>';
+  html += '</div></div>';
+  html += '<div class="header-actions">';
+  html += '<button class="icon-btn ' + (state.showCalendar?"active":"") + '" data-action="open-calendar">\uD83D\uDCC5</button>';
+  html += '<button class="icon-btn ' + (state.notificationsEnabled?"active":"") + '" data-action="toggle-notifications">' + (state.notificationsEnabled ? "\uD83D\uDD14" : "\uD83D\uDD15") + '</button>';
+  html += '</div></div>';
+  html += '<div class="region-scroll hide-scrollbar">' + regionChips + '</div>';
+  html += '</div>';
+
+  if (state.usingCache){
+    html += '<div class="cache-banner">Showing cached data from ' + (state.lastUpdated ? state.lastUpdated.toLocaleString() : "earlier") + ' \u2014 live refresh failed, retrying automatically.</div>';
+  }
+
+  html += '<div class="support-banner">';
+  html += '<div class="support-icon">\uD83D\uDCDE</div>';
+  html += '<div><h3>Need Assistance?</h3><p class="sub">Support agents available 24/7/365</p>';
+  html += '<a href="tel:2029156514">\uD83D\uDCDE (202) 915-6514</a></div>';
+  html += '</div>';
+
+  html += '<div class="content">';
+
+  if (f3.length > 0){
+    html += '<div>';
+    html += '<div class="lb-btn-row"><button class="lb-btn animate-pulse" data-action="open-leaderboard">\uD83C\uDFC6 View Leaderboard</button></div>';
+    html += '<div class="summary-card">';
+    html += '<div class="label">Flippy-3 Uptime Avg</div>';
+    html += '<div class="pill-dark">Last 7 Days</div>';
+    html += '<div class="big">' + calcAvg(f3) + '%</div>';
+    html += '<div class="pill-row">';
+    html += '<div class="pill-green">' + f3.length + ' Units Active</div>';
+    html += '<div class="pill-blue">\uD83C\uDF5F ' + sumBaskets(f3) + ' Baskets Cooked</div>';
+    html += '</div></div>';
+    html += '<div class="feedback-btn-row"><button class="feedback-btn animate-pulse" data-action="open-feedback">\u270D\uFE0F Share Flippy-3 Feedback</button></div>';
+    html += '<div><h2 class="section-title">Flippy-3 Fleet</h2><div class="range-banner">Data Range: Last 7 Days</div></div>';
+    html += '<div style="margin-top:.75rem;">';
+    f3.forEach(function(site){ html += renderFleetCard(site, state.data.indexOf(site)); });
+    html += '</div></div>';
+  }
+
+  if (f2.length > 0){
+    html += '<div>';
+    html += '<div class="p2-header"><div class="label">Flippy-2 Fleet</div><div class="p2-badge">' + f2.length + ' Units Active</div></div>';
+    html += '<h2 class="section-title">Flippy-2 Fleet</h2>';
+    f2.forEach(function(site){ html += renderFleetCard(site, state.data.indexOf(site)); });
+    html += '</div>';
+  }
+
+  if (!state.loading && f3.length === 0 && f2.length === 0){
+    html += '<div class="empty-region">No units found in this region.</div>';
+  }
+  if (state.loading){
+    html += '<div class="loading-msg">Connecting to Fleet...</div>';
+  }
+  html += '</div>';
+
+  html += '<footer class="app-footer">';
+  html += '<p class="brand">Miso Robotics, Inc.</p>';
+  html += '<p>650 E. Green St. \u2022 Pasadena, CA 91101</p>';
+  html += '<a href="https://misorobotics.com" target="_blank" rel="noopener">misorobotics.com</a>';
+  html += '<div class="links"><a href="tel:2029156514">Call (202) 915-6514</a><a href="mailto:Support@misorobotics.com">Email Support@misorobotics.com</a></div>';
+  html += '</footer>';
+
+  return html;
+}
+
+/* ============ RENDER: SITE DETAIL MODAL ============ */
+function renderSiteDetail(){
+  var site = state.selectedSite;
+  if (!site) return "";
+  var isF3 = (site.Model||"").indexOf("3") !== -1;
+  var mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(site.Address || "");
+  var historyItems = (site.History||[]).map(function(s){
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    return {original: s, date: m ? new Date(m[1]) : null};
+  });
+  var filterOpts = Array.from(new Set(historyItems.filter(function(h){return h.date && !isNaN(h.date);}).map(function(h){return h.date.toLocaleString("en-US",{month:"long",year:"numeric"});})));
+  var filtered = state.historyFilter === "ALL" ? historyItems : historyItems.filter(function(h){ return h.date && h.date.toLocaleString("en-US",{month:"long",year:"numeric"}) === state.historyFilter; });
+
+  var html = '<div class="modal-root"><div class="modal-backdrop" data-action="close-modal"></div>';
+  html += '<div class="modal-panel">';
+  html += '<div class="modal-header"><button class="close-btn" data-action="close-modal">\u2715</button>';
+  html += '<div class="sd-head"><h2>' + esc(site["Site Name"]) + '</h2><span class="sub">' + esc(site.Model) + ' \u2022 ' + esc(site.Address) + '</span></div></div>';
+  html += '<div class="modal-body">';
+
+  html += '<div class="status-hero"><div><div class="l">Status</div><span class="status-badge sc-' + statusClass(site.Status) + '">' + esc(site.Status) + '</span></div>';
+  if (isF3){
+    html += '<div style="text-align:right;"><div class="l">Uptime</div><div class="uptime" style="color:' + (site.Health===0?'#b91c1c':site.Health>89?'#10b981':'#334155') + ';">' + site.Health + '%</div></div>';
+  } else {
+    html += '<div style="font-weight:900;font-size:1.1rem;color:' + (site.Health===100?'#16a34a':'#ca8a04') + ';margin-top:1rem;">' + (site.Health===100?'Operational':'Partially Operational') + '</div>';
+  }
+  html += '</div>';
+
+  html += '<div class="range-banner" style="margin-bottom:1rem;">Data Range: Last 7 Days</div>';
+
+  if (isF3){
+    html += '<div class="grid2"><div class="stat-box"><div class="l">Baskets Cooked</div><div class="v">' + esc(site.BasketsCooked) + '</div></div>';
+    html += '<div class="stat-box"><div class="l">Max Baskets/Hr</div><div class="v" style="color:#059669;">' + esc(site.MaxBaskets) + '</div></div></div>';
+  } else {
+    html += '<div class="stat-box" style="margin-bottom:.75rem;"><div class="l">Max Baskets/Hr</div><div class="v" style="color:#059669;">' + esc(site.MaxBaskets) + '</div></div>';
+  }
+
+  html += '<div class="grid3">';
+  html += '<div class="icon-stat"><div class="ico">\uD83D\uDDC4\uFE0F</div><div class="v">' + esc(site["Slot Rate"]) + '</div><div class="l">Slot<br/>Disability</div></div>';
+  html += '<div class="icon-stat"><div class="ico">\u2328\uFE0F</div><div class="v">' + esc(site["Input Rate"]) + '</div><div class="l">Input<br/>Disability</div></div>';
+  html += '<div class="icon-stat"><div class="ico">\uD83D\uDCE1</div><div class="v">' + esc(site["Sensor Count"]) + '</div><div class="l">Sensor<br/>Disability</div></div>';
+  html += '</div>';
+
+  html += '<div class="sd-section"><h3>\u26A0\uFE0F Active Incident(s)</h3>';
+  if ((site.Incidents||[]).length === 0){
+    html += '<div class="incident-box none">No active incidents.</div>';
+  } else {
+    html += '<div class="incident-box some"><ul>' + site.Incidents.map(function(i){return '<li>'+esc(i)+'</li>';}).join("") + '</ul></div>';
+  }
+  html += '</div>';
+
+  html += '<div class="sd-section"><h3>\uD83D\uDCC5 Upcoming Events</h3>';
+  if ((site.Events||[]).length > 0){
+    site.Events.forEach(function(evtStr){
+      var fe = formatDateEvent(evtStr);
+      html += '<div class="event-row"><div class="event-date"><span class="m">' + fe.month + '</span><span class="d">' + fe.day + '</span></div><div class="event-desc">' + esc(fe.desc) + '</div></div>';
+    });
+  } else {
+    html += '<div class="empty-note">No scheduled upcoming events.</div>';
+  }
+  html += '</div>';
+
+  html += '<div class="sd-section"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">';
+  html += '<h3 style="margin:0;">\uD83D\uDCDC History Log</h3>';
+  if (filterOpts.length > 0){
+    html += '<select class="history-filter" data-change="history-filter">';
+    html += '<option value="ALL"' + (state.historyFilter==="ALL"?" selected":"") + '>All History</option>';
+    filterOpts.forEach(function(o){ html += '<option value="' + esc(o) + '"' + (state.historyFilter===o?" selected":"") + '>' + esc(o) + '</option>'; });
+    html += '</select>';
+  }
+  html += '</div>';
+  if (filtered.length > 0){
+    filtered.forEach(function(h){
+      html += '<div class="history-item"><div class="history-dot"></div><p class="history-text">' + esc(h.original) + '</p></div>';
+    });
+  } else {
+    html += '<div class="empty-note">No history logs found for this period.</div>';
+  }
+  html += '</div>';
+
+  if (site.Address){
+    html += '<a class="maps-btn" href="' + mapUrl + '" target="_blank" rel="noopener">\uD83D\uDCCD Open in Google Maps</a>';
+  }
+
+  html += '</div></div></div>';
+  return html;
+}
+
+/* ============ RENDER: LEADERBOARD ============ */
+function renderLeaderboard(){
+  var sorted = state.data.filter(function(d){ return (d.Model||"").indexOf("3") !== -1; })
+    .map(function(d){ return Object.assign({}, d, {numericBaskets: parseInt(d.MaxBaskets,10) || 0}); })
+    .sort(function(a,b){ return b.numericBaskets - a.numericBaskets; });
+
+  var confetti = "";
+  for (var i = 0; i < 24; i++){
+    confetti += '<div class="confetti" style="left:' + (Math.random()*100) + '%;animation-delay:' + (Math.random()*3) + 's;animation-duration:' + (3+Math.random()*3) + 's;"></div>';
+  }
+
+  var html = '<div class="modal-root"><div class="modal-backdrop" data-action="close-modal"></div>';
+  html += '<div class="modal-panel lb-panel">';
+  html += '<div style="position:absolute;inset:0;overflow:hidden;pointer-events:none;">' + confetti + '</div>';
+  html += '<div class="lb-head"><h2>\uD83C\uDFC6 Top Flippy-3 Baskets Served Hourly</h2><p>max baskets / hr (past 7 days)</p>';
+  html += '<button class="lb-close" data-action="close-modal">\u2715</button></div>';
+  html += '<div class="lb-body">';
+  sorted.forEach(function(site, idx){
+    var rankHtml, rowStyle, scoreColor, textColor;
+    if (idx === 0){ rankHtml = '<div class="lb-rank g1">\uD83E\uDD47</div>'; rowStyle="background:rgba(202,138,4,.3);border-color:rgba(234,179,8,.5);"; scoreColor="#FBA301"; textColor="#fff"; }
+    else if (idx === 1){ rankHtml = '<div class="lb-rank g2">\uD83E\uDD48</div>'; rowStyle="background:rgba(100,116,139,.3);border-color:rgba(148,163,184,.5);"; scoreColor="#e2e8f0"; textColor="#fff"; }
+    else if (idx === 2){ rankHtml = '<div class="lb-rank g3">\uD83E\uDD49</div>'; rowStyle="background:rgba(154,52,18,.4);border-color:rgba(194,65,12,.5);"; scoreColor="#fed7aa"; textColor="#fff"; }
+    else { rankHtml = '<div class="lb-rank">#' + (idx+1) + '</div>'; rowStyle="border-color:rgba(255,255,255,.1);"; scoreColor="#94a3b8"; textColor="#cbd5e1"; }
+    html += '<div class="lb-row" style="' + rowStyle + '">' + rankHtml;
+    html += '<div class="lb-info"><h3 style="color:' + textColor + ';">' + esc(site["Site Name"]) + '</h3>';
+    html += '<p class="addr" style="color:rgba(255,255,255,' + (idx<3?'.5':'.4') + ');">' + esc((site.Address||"").split(",")[0]) + '</p></div>';
+    html += '<div class="lb-score"><div class="n" style="color:' + scoreColor + ';">' + esc(site.MaxBaskets) + '</div><div class="l" style="color:rgba(255,255,255,.4);">Baskets</div></div>';
+    html += '</div>';
+  });
+  html += '</div></div></div>';
+  return html;
+}
+
+/* ============ RENDER: CALENDAR ============ */
+function renderCalendar(){
+  var allEvents = [];
+  state.data.forEach(function(site){
+    (site.Events||[]).forEach(function(evtStr){
+      var fe = formatDateEvent(evtStr);
+      if (fe.dateObj && !isNaN(fe.dateObj)){
+        var d = fe.dateObj;
+        var key = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+        allEvents.push(Object.assign({}, fe, {siteName: site["Site Name"], dateKey: key, timestamp: d.getTime()}));
+      }
+    });
+  });
+  allEvents.sort(function(a,b){ return a.timestamp - b.timestamp; });
+
+  var cd = state.cal.date, y = cd.getFullYear(), m = cd.getMonth();
+  var daysToRender = [], displayEvents = [], headerLabel = "";
+
+  if (state.cal.viewMode === "month"){
+    var firstDay = new Date(y, m, 1).getDay();
+    var daysInMonth = new Date(y, m+1, 0).getDate();
+    for (var i=0;i<firstDay;i++) daysToRender.push(null);
+    for (var d2=1; d2<=daysInMonth; d2++){
+      var key = y+"-"+String(m+1).padStart(2,"0")+"-"+String(d2).padStart(2,"0");
+      daysToRender.push({day:d2, dateKey:key});
+    }
+    displayEvents = allEvents.filter(function(e){ return e.dateObj.getFullYear()===y && e.dateObj.getMonth()===m; });
+    headerLabel = cd.toLocaleString("default",{month:"long", year:"numeric"});
+  } else {
+    var start = new Date(cd); start.setDate(cd.getDate() - cd.getDay());
+    for (var i2=0;i2<7;i2++){
+      var dd = new Date(start); dd.setDate(start.getDate()+i2);
+      var key2 = dd.getFullYear()+"-"+String(dd.getMonth()+1).padStart(2,"0")+"-"+String(dd.getDate()).padStart(2,"0");
+      daysToRender.push({day: dd.getDate(), dateKey: key2});
+    }
+    var end = new Date(start); end.setDate(start.getDate()+6); end.setHours(23,59,59,999);
+    displayEvents = allEvents.filter(function(e){ return e.timestamp>=start.getTime() && e.timestamp<=end.getTime(); });
+    headerLabel = start.toLocaleString("default",{month:"short",day:"numeric"}) + " - " + end.toLocaleString("default",{month:"short",day:"numeric"});
+  }
+
+  var today = new Date();
+  var todayKey = today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+
+  var html = '<div class="modal-root"><div class="modal-backdrop" data-action="close-modal"></div>';
+  html += '<div class="modal-panel">';
+  html += '<div class="cal-head"><div class="cal-head-top"><h2 class="modal-title">\uD83D\uDDD3\uFE0F Fleet Events</h2><button class="close-btn" data-action="close-modal">\u2715</button></div>';
+  html += '<div class="cal-head-top"><div class="cal-toggle">';
+  html += '<button class="' + (state.cal.viewMode==="month"?"active":"") + '" data-action="cal-mode" data-mode="month">Month</button>';
+  html += '<button class="' + (state.cal.viewMode==="week"?"active":"") + '" data-action="cal-mode" data-mode="week">Week</button>';
+  html += '</div><div class="cal-nav"><button data-action="cal-prev">\u2039</button><span>' + headerLabel + '</span><button data-action="cal-next">\u203A</button></div></div></div>';
+
+  html += '<div class="modal-body" style="padding:0;">';
+  html += '<div class="cal-grid-wrap"><div class="cal-dow">' + ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(function(x){return "<span>"+x+"</span>";}).join("") + '</div>';
+  html += '<div class="cal-days">';
+  daysToRender.forEach(function(dayObj){
+    if (!dayObj){ html += '<div></div>'; return; }
+    var isToday = dayObj.dateKey === todayKey;
+    var dayEvents = allEvents.filter(function(e){ return e.dateKey === dayObj.dateKey; });
+    html += '<div class="cal-day ' + (isToday?"today":"") + '"><span class="n">' + dayObj.day + '</span><div class="cal-dots">';
+    dayEvents.slice(0,3).forEach(function(){ html += '<div class="cal-dot"></div>'; });
+    if (dayEvents.length > 3) html += '<div class="cal-dot more"></div>';
+    html += '</div></div>';
+  });
+  html += '</div></div>';
+
+  html += '<div class="cal-list"><h3>Events for ' + headerLabel + '</h3>';
+  if (displayEvents.length > 0){
+    displayEvents.forEach(function(evt){
+      html += '<div class="cal-evt"><div class="cal-evt-top"><div class="cal-evt-date">\uD83D\uDCC5 ' + evt.month + ' ' + evt.day + ', ' + evt.year + '</div>';
+      html += '<span class="cal-evt-site">' + esc(evt.siteName) + '</span></div><div class="cal-evt-desc">' + esc(evt.desc) + '</div></div>';
+    });
+  } else {
+    html += '<div class="empty-note">No events scheduled for this period.</div>';
+  }
+  html += '</div></div></div></div>';
+  return html;
+}
+
+/* ============ RENDER: FEEDBACK MODAL ============ */
+function renderFeedback(){
+  var siteOptions = Array.from(new Set(state.data.map(function(d){return d["Site Name"];}))).sort();
+  var html = '<div class="modal-root"><div class="modal-backdrop" data-action="close-modal"></div>';
+  html += '<div class="modal-panel">';
+  html += '<div class="modal-header"><h2 class="modal-title">\uD83D\uDCDD Provide Flippy-3 Feedback</h2><button class="close-btn" data-action="close-modal">\u2715</button></div>';
+  html += '<div class="modal-body" style="position:relative;">';
+
+  if (state.fbSubmitted){
+    html += '<div class="fb-sent"><div class="circle">\u2705</div><h3>Feedback Sent</h3>';
+    html += '<p>Thank you! Your feedback has been routed directly to the Miso Robotics support team.</p></div>';
+  } else {
+    html += '<form class="fb-form" data-form="feedback">';
+    html += '<div><label class="fb-label">How is your experience?</label><div class="fb-sentiment">';
+    html += '<button type="button" class="fb-thumb good ' + (state.fbSentiment==="Good"?"sel":"") + '" data-action="fb-sentiment" data-val="Good">\uD83D\uDC4D</button>';
+    html += '<button type="button" class="fb-thumb bad ' + (state.fbSentiment==="Bad"?"sel":"") + '" data-action="fb-sentiment" data-val="Bad">\uD83D\uDC4E</button>';
+    html += '</div></div>';
+
+    html += '<div><label class="fb-label left">Site ID *</label><select class="fb-select" required data-change="fb-site">';
+    html += '<option value="" disabled ' + (!state.fbSite?"selected":"") + '>Select your site...</option>';
+    siteOptions.forEach(function(s){ html += '<option value="' + esc(s) + '"' + (state.fbSite===s?" selected":"") + '>' + esc(s) + '</option>'; });
+    html += '</select></div>';
+
+    html += '<div><label class="fb-label left">Category *</label><select class="fb-select" required data-change="fb-category">';
+    html += '<option value="" disabled ' + (!state.fbCategory?"selected":"") + '>What is this regarding?</option>';
+    ["Performance","Support & Service","Other"].forEach(function(c){ html += '<option value="' + c + '"' + (state.fbCategory===c?" selected":"") + '>' + c + '</option>'; });
+    html += '</select></div>';
+
+    html += '<div><label class="fb-label left">Detailed Notes *</label><textarea class="fb-textarea" required rows="4" placeholder="Please describe your feedback or issue..." data-change="fb-notes">' + esc(state.fbNotes) + '</textarea></div>';
+
+    html += '<button type="submit" class="fb-submit">Submit Feedback</button>';
+    html += '</form>';
+  }
+  html += '</div></div></div>';
+  return html;
+}
+
+/* ============ TOP-LEVEL RENDER ============ */
+function render(){
+  try {
+    var html;
+    if (!state.user){
+      html = renderLogin();
+    } else if (state.error){
+      html = renderStatusScreen();
+    } else {
+      html = '<div class="wrap">' + renderMain() + '</div>';
+      if (state.selectedSite) html += renderSiteDetail();
+      if (state.showLeaderboard) html += renderLeaderboard();
+      if (state.showCalendar) html += renderCalendar();
+      if (state.showFeedback) html += renderFeedback();
+    }
+    root.innerHTML = html;
+  } catch (err){
+    console.error("Render failed:", err);
+    root.innerHTML = '<div class="status-screen"><div><div class="status-icon">\u26A0\uFE0F</div><h2>Something went wrong</h2>' +
+      '<p>The dashboard hit an unexpected error, but your data and login are safe.</p>' +
+      '<button class="retry-btn" onclick="location.reload()">Reload</button></div></div>';
+  }
+}
+
+/* Status badge coloring injected via CSS classes sc-ok/off/down/warn/svc */
+var styleTag = document.createElement("style");
+styleTag.textContent =
+  ".sc-ok{color:var(--ok-fg);background:var(--ok-bg);border-color:var(--ok-bd);}" +
+  ".sc-off{color:var(--off-fg);background:var(--off-bg);border-color:var(--off-bd);}" +
+  ".sc-down{color:var(--down-fg);background:var(--down-bg);border-color:var(--down-bd);}" +
+  ".sc-warn{color:var(--warn-fg);background:var(--warn-bg);border-color:var(--warn-bd);}" +
+  ".sc-svc{color:var(--svc-fg);background:var(--svc-bg);border-color:var(--svc-bd);}";
+document.head.appendChild(styleTag);
+
+/* ============ GLOBAL SAFETY NETS ============ */
+window.addEventListener("error", function(e){
+  console.error("Uncaught error:", e.error || e.message);
+  // Never let an uncaught error take down the whole UI silently.
+}, true);
+window.addEventListener("unhandledrejection", function(e){
+  console.error("Unhandled rejection:", e.reason);
+});
+
+/* ============ BOOT ============ */
+render();
+fetchData();
+setInterval(fetchData, REFRESH_INTERVAL_MS);
+
+})();
+</script>
+</body>
+</html>
